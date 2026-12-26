@@ -143,6 +143,30 @@ struct PrivateChatTests {
         }
     }
 
+    @Test("someone joining later gets the current subject")
+    func joinerGetsSubject() async throws {
+        try await ServerTestHelpers.withRunningServer { _, port in
+            let alice = try await ServerTestHelpers.connectAndLogin(port: port, nickname: "Alice")
+            let bob = try await ServerTestHelpers.connectAndLogin(port: port, nickname: "Bob")
+            try await Task.sleep(for: .milliseconds(150))
+
+            let users = try await alice.fetchUserList()
+            let bobSocket = try #require(users.first(where: { $0.nickname == "Bob" })?.socket)
+            let chat = try await alice.createPrivateChat(with: bobSocket)
+            try await alice.changeChatSubject("Spring planning", in: chat)
+            try await Task.sleep(for: .milliseconds(100))
+
+            async let subjectEvent = Self.awaitEvent(on: bob) { event -> String? in
+                if case let .privateChatSubjectChanged(chatRef, subject) = event, chatRef == chat {
+                    return subject
+                }
+                return nil
+            }
+            try await bob.joinPrivateChat(chat)
+            #expect(await subjectEvent == "Spring planning")
+        }
+    }
+
     @Test("invite to an existing chat pushes a 113 to the target")
     func explicitInvite() async throws {
         try await ServerTestHelpers.withRunningServer { _, port in

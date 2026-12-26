@@ -7,7 +7,8 @@ struct TLSContextBuilderTests {
     /// PEM pair lives in `Tests/HeidrunServerKitTests/TestCerts/` and is
     /// copied into the test bundle via `resources:` in `Package.swift`.
     private static func testCertPaths() -> (cert: String, key: String) {
-        let certsDir = Bundle.module.bundleURL.appendingPathComponent("TestCerts", isDirectory: true)
+        let resources = Bundle.module.resourceURL ?? Bundle.module.bundleURL
+        let certsDir = resources.appendingPathComponent("TestCerts", isDirectory: true)
         return (
             cert: certsDir.appendingPathComponent("test-cert.pem").path,
             key: certsDir.appendingPathComponent("test-key.pem").path
