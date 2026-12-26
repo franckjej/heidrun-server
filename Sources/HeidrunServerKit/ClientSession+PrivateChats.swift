@@ -61,7 +61,8 @@ extension ClientSession {
     /// Handle `joinPrivateChat` (115): add this connection to the
     /// room, push a 117 for every existing member to the joiner so
     /// their roster populates, then push a 117 carrying the joiner to
-    /// every existing member so theirs updates too. No-reply.
+    /// every existing member so theirs updates too. The joiner also gets
+    /// the subject (119), if there is one. No-reply.
     func handleJoinPrivateChat(header: PacketHeader, fields: [PacketField]) async {
         guard let ref = fields.first(.chatReference) else { return }
         let chatID = ChatID(data: ref.data).rawValue
@@ -80,6 +81,14 @@ extension ClientSession {
             if let session = await registry.lookup(socketID: socketID) {
                 await session.send(push)
             }
+        }
+        let subject = await privateChats.subject(id: chatID)
+        if !subject.isEmpty {
+            await send(PacketEncoder.privateChatSubjectPush(
+                chatReference: ref.data,
+                subject: subject,
+                encoding: stringEncoding
+            ))
         }
         // Announce the joiner to everybody already in the room.
         if let me = allMembers.first(where: { $0.socketID == socketID }) {

@@ -57,6 +57,11 @@ public actor PrivateChatRegistry {
         rooms[id] = room
     }
 
+    /// Empty when unset or the room is unknown.
+    public func subject(id: UInt32) -> String {
+        rooms[id]?.subject ?? ""
+    }
+
     /// Member snapshot. Empty for unknown rooms so callers can treat
     /// the response as "nothing to fan out to".
     public func members(id: UInt32) -> Set<UInt16> {
