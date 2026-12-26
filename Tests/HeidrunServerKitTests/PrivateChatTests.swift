@@ -197,4 +197,64 @@ struct PrivateChatTests {
             #expect(leftSocket == bobSocket)
         }
     }
+
+    /// Every chat line `client` gets, up to and including "done".
+    private static func linesUntilDone(on client: any HotlineClient) -> Task<[ReceivedLine], Never> {
+        let events = client.events
+        return Task {
+            var lines: [ReceivedLine] = []
+            for await event in events {
+                guard case let .chatReceived(chat, message, _) = event else { continue }
+                let text = message.trimmingCharacters(in: .whitespacesAndNewlines)
+                lines.append(ReceivedLine(chat: chat, text: text))
+                if text.hasSuffix("done") { break }
+            }
+            return lines
+        }
+    }
+
+    private struct ReceivedLine: Equatable {
+        let chat: ChatID?
+        let text: String
+    }
+
+    @Test("lines and /me in a private chat reach its members only", .timeLimit(.minutes(1)))
+    func linesStayInTheRoom() async throws {
+        try await ServerTestHelpers.withRunningServer { _, port in
+            let alice = try await ServerTestHelpers.connectAndLogin(port: port, nickname: "Alice")
+            let bob = try await ServerTestHelpers.connectAndLogin(port: port, nickname: "Bob")
+            let carol = try await ServerTestHelpers.connectAndLogin(port: port, nickname: "Carol")
+            try await Task.sleep(for: .milliseconds(150))
+
+            let users = try await alice.fetchUserList()
+            let bobSocket = try #require(users.first(where: { $0.nickname == "Bob" })?.socket)
+            let chat = try await alice.createPrivateChat(with: bobSocket)
+            try await bob.joinPrivateChat(chat)
+            try await Task.sleep(for: .milliseconds(100))
+
+            let aliceLines = Self.linesUntilDone(on: alice)
+            let bobLines = Self.linesUntilDone(on: bob)
+            let carolLines = Self.linesUntilDone(on: carol)
+
+            // Not a member: goes nowhere.
+            try await carol.sendChat("let me in", in: chat, isAction: false)
+            try await Task.sleep(for: .milliseconds(100))
+            try await alice.sendChat("psst", in: chat, isAction: false)
+            try await alice.sendChat("/me waves", in: chat, isAction: false)
+            try await alice.sendChat("hello all", in: ChatID(rawValue: 0), isAction: false)
+            try await alice.sendChat("done", in: nil, isAction: false)
+
+            let publicLines = [
+                ReceivedLine(chat: nil, text: "Alice: hello all"),
+                ReceivedLine(chat: nil, text: "Alice: done")
+            ]
+            let roomLines = [
+                ReceivedLine(chat: chat, text: "Alice: psst"),
+                ReceivedLine(chat: chat, text: "*Alice waves")
+            ]
+            #expect(await carolLines.value == publicLines)
+            #expect(await bobLines.value == roomLines + publicLines)
+            #expect(await aliceLines.value == roomLines + publicLines)
+        }
+    }
 }

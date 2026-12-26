@@ -4,6 +4,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); the
 project adheres to [Semantic Versioning](https://semver.org/). Pre-1.0
 development happened on the `1.0.0-rcN` tag series.
 
+## [Unreleased]
+
+### Fixed
+- **Private chat lines stay private.** They were sent to everyone as public chat; now only the room's members get them, `/me` included.
+
 ## [1.5.2] — 2026-10-14
 
 ### Added
