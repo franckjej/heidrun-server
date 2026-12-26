@@ -4,7 +4,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); the
 project adheres to [Semantic Versioning](https://semver.org/). Pre-1.0
 development happened on the `1.0.0-rcN` tag series.
 
-## [Unreleased]
+## [1.5.4] — 2026-12-26
 
 ### Fixed
 - **Private chat topic:** people who join later get the current one.
