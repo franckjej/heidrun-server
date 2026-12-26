@@ -96,6 +96,32 @@ extension ClientSession {
         }
     }
 
+    /// The private chat a request names; `nil` for the public chat (ID 0).
+    static func privateRoom(in fields: [PacketField]) -> Data? {
+        guard let ref = fields.first(.chatReference), ChatID(data: ref.data).rawValue != 0 else { return nil }
+        return ref.data
+    }
+
+    /// Send a chat line to everyone, or to the members of `room` only.
+    /// Dropped when the sender isn't a member.
+    func deliverChat(line: String, isAction: Bool, room: Data?) async {
+        let push = PacketEncoder.chatPush(
+            line: line,
+            isAction: isAction,
+            chatReference: room,
+            encoding: stringEncoding
+        )
+        guard let room else {
+            await registry.broadcast(push)
+            return
+        }
+        let members = await privateChats.members(id: ChatID(data: room).rawValue)
+        guard members.contains(socketID) else { return }
+        for socket in members {
+            await registry.lookup(socketID: socket)?.send(push)
+        }
+    }
+
     /// Handle `leavePrivateChat` (116): drop membership, push a 118
     /// to every remaining member. No-reply.
     func handleLeavePrivateChat(header: PacketHeader, fields: [PacketField]) async {

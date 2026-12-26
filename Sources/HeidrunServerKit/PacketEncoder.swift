@@ -141,20 +141,21 @@ enum PacketEncoder {
     /// Push transID 106 (`chatMessage`) — the formatted chat line goes
     /// to every connected session, including the originator (so the
     /// sender sees their own message echoed and confirms it landed).
+    /// `chatReference` names a private chat; `nil` is the public one.
     static func chatPush(
         line: String,
         isAction: Bool,
+        chatReference: Data? = nil,
         encoding: String.Encoding
     ) -> Data {
-        PacketCodec.encode(
-            classID: 0,
-            transactionID: 106,
-            taskNumber: 0,
-            fields: [
-                PacketField.string(.message, line, encoding: encoding),
-                PacketField.uint16(.parameter, isAction ? 1 : 0)
-            ]
-        )
+        var fields = [
+            PacketField.string(.message, line, encoding: encoding),
+            PacketField.uint16(.parameter, isAction ? 1 : 0)
+        ]
+        if let chatReference {
+            fields.append(PacketField(key: .chatReference, data: chatReference))
+        }
+        return PacketCodec.encode(classID: 0, transactionID: 106, taskNumber: 0, fields: fields)
     }
 
     /// Push transID 104 (`kInfoMsg`) — server-to-target delivery of a

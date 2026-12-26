@@ -928,7 +928,8 @@ public actor ClientSession {
         // never echoed as chat to other users. Unknown / well-formed
         // / both ack with an emptyReply so the client's task tracker
         // doesn't time out.
-        if await handleChatCommandIfPresent(body: body, header: header) {
+        let room = Self.privateRoom(in: fields)
+        if await handleChatCommandIfPresent(body: body, header: header, room: room) {
             try? await writer(PacketEncoder.emptyReply(
                 taskNumber: header.taskNumber,
                 transactionID: 105
@@ -936,9 +937,7 @@ public actor ClientSession {
             return
         }
         let isAction = (fields.uint16(.parameter) ?? 0) != 0
-        let line = " \(nickname): \(body)\r"
-        let push = PacketEncoder.chatPush(line: line, isAction: isAction, encoding: stringEncoding)
-        await registry.broadcast(push)
+        await deliverChat(line: " \(nickname): \(body)\r", isAction: isAction, room: room)
         try? await writer(PacketEncoder.emptyReply(
             taskNumber: header.taskNumber,
             transactionID: 105

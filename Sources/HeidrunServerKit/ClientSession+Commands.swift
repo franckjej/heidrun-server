@@ -22,7 +22,7 @@ extension ClientSession {
     /// "Well-formed" includes unknown commands: an unknown `/foo`
     /// still returns `true` (with a sender-only error reply) so the
     /// `/foo` token is never broadcast as chat.
-    func handleChatCommandIfPresent(body: String, header: PacketHeader) async -> Bool {
+    func handleChatCommandIfPresent(body: String, header: PacketHeader, room: Data?) async -> Bool {
         let trimmed = body.trimmingCharacters(in: .whitespaces)
         // Single-`/` prefix only. `//emph` and bare `/` fall through
         // to normal chat so users can still say literally those things.
@@ -52,7 +52,7 @@ extension ClientSession {
         case "topic":
             await handleTopicCommand(args: args)
         case "me":
-            await handleMeCommand(args: args)
+            await handleMeCommand(args: args, room: room)
         case "who", "users":
             await handleWhoCommand(args: args)
         case "whoami":
@@ -133,16 +133,14 @@ extension ClientSession {
     /// their own action) with `isAction=true` and a `* nickname action`
     /// line that classic Hotline clients render as italicised /
     /// asterisk-prefixed text. Empty bodies surface a usage hint.
-    func handleMeCommand(args: [String]) async {
+    func handleMeCommand(args: [String], room: Data?) async {
         let action = args.joined(separator: " ")
             .trimmingCharacters(in: .whitespaces)
         guard !action.isEmpty else {
             await sendSystemReply("Usage: /me <action>")
             return
         }
-        let line = " *\(nickname) \(action)\r"
-        let push = PacketEncoder.chatPush(line: line, isAction: true, encoding: stringEncoding)
-        await registry.broadcast(push, excluding: nil)
+        await deliverChat(line: " *\(nickname) \(action)\r", isAction: true, room: room)
     }
 
     /// `/who` / `/users` — sender-only dump of the live roster with
